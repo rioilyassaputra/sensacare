@@ -1,437 +1,483 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/risk.dart';
+import '../core/security.dart';
 import '../data/db.dart';
 import '../main.dart';
 import 'analytics.dart';
+import 'auth.dart';
 import 'common.dart';
 import 'history.dart';
+import 'patient_detail.dart';
 import 'scan.dart';
 import 'settings.dart';
 import 'sop.dart';
 
-/// Main shell with 5 tabs: Beranda, Riwayat, Analitik, SOP & Edukasi, Pengaturan (Wireframe L.5).
+/// Home Screen - Sesuai Wireframe Home_d8e9b7.png
+/// Layout:
+/// - Top App Bar: Logo SensaCare asli + Action button (SOP / Profile / Logout)
+/// - Top 3 Square Summary Cards (Total Skrining, Kasus Campak, Triase Kritis)
+/// - Hero Banner: Teks ajakan skrining + Button "Mulai Skrining" + Ilustrasi
+/// - Daftar Pasien Terakhir (Vertical List of 4 cards: Avatar bulat, Nama, Posko, Status Pill, Chevron)
+/// - Bottom Nav Bar 4 items (Beranda, Riwayat, Analitik, SOP) + Center Raised Circular FAB (Mulai Skrining)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
-  State<HomeScreen> createState() => _HomeState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeState extends State<HomeScreen> {
-  Map<String, int> _stats = {};
-  String? _officer;
+class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
-  Timer? _t;
+  String? _officer;
+  List<Screening> _recent = [];
+  Map<String, int> _counts = {'total': 0, 'measles': 0, 'critical': 0};
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 15), (_) => _load());
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
   }
 
   Future<void> _load() async {
-    if (!AppDb.isOpen) return;
-    final s = await AppDb.stats(since: DateTime.now().subtract(const Duration(days: 30)));
-    final o = await Sec.officer();
+    final off = await Security.officer();
+    final all = await AppDb.list();
+    final total = all.length;
+    final measles = all.where((p) => p.koplik >= 0.5).length;
+    final critical = all.where((p) => p.level == RiskLevel.critical).length;
     if (mounted) {
       setState(() {
-        _stats = s;
-        _officer = o;
+        _officer = off;
+        _counts = {'total': total, 'measles': measles, 'critical': critical};
+        _recent = all.take(4).toList();
+        _loading = false;
       });
     }
   }
 
+  void _openScan() async {
+    final res = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
+    if (res == true || mounted) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final total = (_stats['safe'] ?? 0) + (_stats['warning'] ?? 0) + (_stats['critical'] ?? 0);
+    final pages = [
+      _buildHomeContent(),
+      HistoryScreen(onRecordChanged: _load),
+      const AnalyticsScreen(),
+      const SopScreen(),
+    ];
+
     return Scaffold(
-      body: [
-        _dashboard(total),
-        const HistoryScreen(),
-        const AnalyticsScreen(),
-        const SopScreen(),
-        const SettingsScreen(),
-      ][_tab],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
-          setState(() => _tab = i);
-          if (i == 0) _load();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Beranda'),
-          NavigationDestination(icon: Icon(Icons.history_rounded), label: 'Riwayat'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'Analitik'),
-          NavigationDestination(icon: Icon(Icons.shield_outlined), label: 'SOP'),
-          NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Pengaturan'),
+      backgroundColor: const Color(0xFFF7F8FA),
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: const Logo(height: 38), // Logo resmi SensaCare berwarna
+        actions: [
+          IconButton(
+            tooltip: 'Panduan SOP & Triase',
+            icon: const Icon(Icons.menu_book_rounded, color: C.primaryDark),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SopScreen())),
+          ),
+          IconButton(
+            tooltip: 'Pengaturan & Keamanan',
+            icon: const Icon(Icons.settings_outlined, color: C.ink),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
+          IconButton(
+            tooltip: 'Kunci Sesi',
+            icon: const Icon(Icons.lock_outline_rounded, color: C.muted),
+            onPressed: () async {
+              await App.lock();
+              if (context.mounted) {
+                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+              }
+            },
+          ),
         ],
       ),
-      floatingActionButton: _tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: () async {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-                _load();
-              },
-              icon: const Icon(Icons.center_focus_strong_rounded),
-              label: const Text('Skrining Baru'),
-              backgroundColor: C.primaryDark,
-              foregroundColor: Colors.white,
-            )
-          : null,
+      body: pages[_tab],
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openScan,
+        backgroundColor: C.primaryDark,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add_rounded, size: 32, color: Colors.white),
+      ),
+      bottomNavigationBar: BottomAppBar(
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        color: Colors.white,
+        elevation: 8,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _navItem(0, Icons.home_rounded, 'Beranda'),
+            _navItem(1, Icons.history_rounded, 'Riwayat'),
+            const SizedBox(width: 44), // Space for centered raised FAB
+            _navItem(2, Icons.analytics_outlined, 'Analitik'),
+            _navItem(3, Icons.shield_outlined, 'SOP'),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _dashboard(int total) => SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(padding: const EdgeInsets.all(20), children: [
-            // Header row
-            Row(children: [
-              const Logo(size: 46),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Halo, ${_officer ?? "Petugas"}', style: Theme.of(context).textTheme.titleLarge),
-                  Text('Edge-AI Offline Aktif • $total pasien (30 hari)', style: Theme.of(context).textTheme.bodySmall),
-                ]),
+  Widget _navItem(int idx, IconData icon, String label) {
+    final active = _tab == idx;
+    return InkWell(
+      onTap: () => setState(() => _tab = idx),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: active ? C.primaryDark : C.muted, size: 22),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? C.primaryDark : C.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomeContent() {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        children: [
+          // Greeting & Officer tag
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Selamat Bertugas,', style: TextStyle(color: C.muted, fontSize: 13)),
+                  Text(
+                    _officer ?? 'Relawan Lapangan',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: C.ink),
+                  ),
+                ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: C.primary.withValues(alpha: .25), borderRadius: BorderRadius.circular(12)),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.bolt_rounded, size: 16, color: C.primaryDark),
-                  SizedBox(width: 4),
-                  Text('TFLite Int8', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.primaryDark)),
-                ]),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.wifi_off_rounded, size: 14, color: C.muted),
+                    SizedBox(width: 4),
+                    Text('Mode Offline', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: C.muted)),
+                  ],
+                ),
               ),
-            ]),
-            const SizedBox(height: 20),
+            ],
+          ),
+          const SizedBox(height: 16),
 
-            // 3 Triage Summary Cards
-            Row(children: [
-              _StatCard('Aman', _stats['safe'] ?? 0, C.safe, Icons.check_circle_rounded, onTap: () => setState(() => _tab = 1)),
+          // 1. Top 3 Square Summary Cards (Wireframe Home_d8e9b7.png)
+          Row(
+            children: [
+              Expanded(
+                child: _summarySquareCard(
+                  title: 'Total Skrining',
+                  count: _counts['total'] ?? 0,
+                  sub: 'Pasien Terdaftar',
+                  icon: Icons.people_outline_rounded,
+                  color: C.primaryDark,
+                ),
+              ),
               const SizedBox(width: 10),
-              _StatCard('Waspada', _stats['warning'] ?? 0, C.warning, Icons.warning_amber_rounded, onTap: () => setState(() => _tab = 1)),
+              Expanded(
+                child: _summarySquareCard(
+                  title: 'Suspek Campak',
+                  count: _counts['measles'] ?? 0,
+                  sub: 'Measles Conf >= 50%',
+                  icon: Icons.biotech_rounded,
+                  color: C.warning,
+                ),
+              ),
               const SizedBox(width: 10),
-              _StatCard('Kritis', _stats['critical'] ?? 0, C.critical, Icons.emergency_rounded, onTap: () => setState(() => _tab = 1)),
-            ]),
-            const SizedBox(height: 16),
+              Expanded(
+                child: _summarySquareCard(
+                  title: 'Triase Kritis',
+                  count: _counts['critical'] ?? 0,
+                  sub: 'Perlu Isolasi/119',
+                  icon: Icons.emergency_rounded,
+                  color: C.critical,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
 
-            // Quick Action Hero Banner (2-tap humanitarian access §1.2.5)
-            Card(
-              color: C.primary.withValues(alpha: .18),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Aksi Cepat Posko Darurat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () async {
-                          await Navigator.push(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-                          _load();
-                        },
-                        icon: const Icon(Icons.camera_alt_rounded),
+          // 2. Hero Action Banner (Wireframe Dark Banner with Button & Scanner Frame)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF263238), Color(0xFF37474F)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Deteksi Dini AI',
+                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Pindai Gejala & Ruam Kulit',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Form 3C, Kamera Torch, dan AI Edge dalam 1 alur cepat.',
+                        style: TextStyle(color: Color(0xFFCFD8DC), fontSize: 12),
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        onPressed: _openScan,
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
                         label: const Text('Mulai Skrining'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: C.ink,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => setState(() => _tab = 3),
-                        icon: const Icon(Icons.shield_rounded, color: C.critical),
-                        label: const Text('SOP Isolasi'),
-                      ),
-                    ),
-                  ]),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Cloud Sync Status Pill
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.cloud_upload_rounded, color: C.primaryDark),
-                title: Text('Tersinkronisasi: ${_stats['synced'] ?? 0} data'),
-                subtitle: Text((_stats['pending'] ?? 0) > 0
-                    ? '${_stats['pending']} data dalam antrean lokal terenkripsi (SQLCipher)'
-                    : 'Semua data lokal telah tersinkronisasi'),
-                trailing: IconButton(
-                  tooltip: 'Buka Analitik',
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  onPressed: () => setState(() => _tab = 2),
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            _RecentList(onRefresh: _load),
-            const SizedBox(height: 72),
-          ]),
-        ),
-      );
-}
-
-class _StatCard extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
-  final IconData icon;
-  final VoidCallback onTap;
-  const _StatCard(this.label, this.value, this.color, this.icon, {required this.onTap});
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(icon, color: color, size: 26, semanticLabel: label),
-                const SizedBox(height: 8),
-                Text('$value', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: color)),
-                const SizedBox(height: 2),
-                Text(label, style: Theme.of(context).textTheme.bodySmall),
-              ]),
+                const SizedBox(width: 12),
+                // Scanner Frame Illustration Placeholder
+                Container(
+                  width: 82,
+                  height: 82,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white.withValues(alpha: .3), width: 1.5),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.filter_center_focus_rounded, size: 44, color: Colors.white70),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      );
-}
+          const SizedBox(height: 22),
 
-class _RecentList extends StatelessWidget {
-  final VoidCallback onRefresh;
-  const _RecentList({required this.onRefresh});
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Screening>>(
-        future: AppDb.list(),
-        builder: (_, snap) {
-          final items = (snap.data ?? []).take(5).toList();
-          if (items.isEmpty) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.health_and_safety_outlined, size: 56, color: C.muted.withValues(alpha: .5)),
-                    const SizedBox(height: 10),
-                    Text('Belum ada data skrining', style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text('Tekan "Mulai Skrining" atau muat Data Simulasi di menu Pengaturan untuk melihat grafik & riwayat.',
-                        textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-                  ]),
-                ),
+          // 3. Section Title & View All
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Pasien Terakhir',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: C.ink),
               ),
-            );
-          }
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Skrining Terakhir', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 10),
-            for (final s in items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _ScreeningTile(s, onChanged: onRefresh),
+              TextButton(
+                onPressed: () => setState(() => _tab = 1),
+                child: const Text('Lihat Semua', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: C.primaryDark)),
               ),
-          ]);
-        },
-      );
-}
+            ],
+          ),
+          const SizedBox(height: 6),
 
-class _ScreeningTile extends StatelessWidget {
-  final Screening s;
-  final VoidCallback onChanged;
-  const _ScreeningTile(this.s, {required this.onChanged});
-  @override
-  Widget build(BuildContext context) => Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: CircleAvatar(backgroundColor: s.level.color.withValues(alpha: .2), child: Icon(s.level.icon, color: s.level.color)),
-          title: Text(s.patientName, style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-          subtitle: Text('${s.celsius.toStringAsFixed(1)} °C • ${(s.koplik * 100).toInt()}% campak • ${_ago(s.at)}'),
-          trailing: LevelChip(s.level),
-          onTap: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => ResultDetailScreen(s)));
-            onChanged();
-          },
-        ),
-      );
-}
-
-String _ago(DateTime d) {
-  final diff = DateTime.now().difference(d);
-  if (diff.inMinutes < 1) return 'baru saja';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
-  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
-  return '${diff.inDays} hari lalu';
-}
-
-/// Complete Patient Detail & Edit Screen (§2.1.4.6 Offline Patient Registry).
-class ResultDetailScreen extends StatefulWidget {
-  final Screening s;
-  const ResultDetailScreen(this.s, {super.key});
-  @override
-  State<ResultDetailScreen> createState() => _ResultDetailState();
-}
-
-class _ResultDetailState extends State<ResultDetailScreen> {
-  late Screening _s = widget.s;
-
-  Future<void> _editNotes() async {
-    final nameC = TextEditingController(text: _s.patientName);
-    final notesC = TextEditingController(text: _s.notes);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Data Pasien'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Nama Pasien')),
-          const SizedBox(height: 12),
-          TextField(controller: notesC, maxLines: 3, decoration: const InputDecoration(labelText: 'Catatan / Tindak Lanjut')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          // 4. Vertical List of 4 Patient Cards (Avatar bulat, Nama, Posko, Status Pill, Chevron)
+          if (_loading)
+            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          else if (_recent.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.folder_open_rounded, size: 44, color: C.muted),
+                  const SizedBox(height: 10),
+                  const Text('Belum Ada Rekam Pasien', style: TextStyle(fontWeight: FontWeight.w700, color: C.ink)),
+                  const SizedBox(height: 4),
+                  const Text('Tekan tombol + di tengah untuk memulai skrining.', style: TextStyle(fontSize: 12, color: C.muted), textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _openScan,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Input Pasien Pertama'),
+                  ),
+                ],
+              ),
+            )
+          else
+            ..._recent.map(_patientListRow),
+          const SizedBox(height: 40),
         ],
       ),
     );
-    if (saved == true && nameC.text.trim().isNotEmpty) {
-      final updated = Screening(
-        id: _s.id,
-        at: _s.at,
-        patientName: nameC.text.trim(),
-        gender: _s.gender,
-        ageMonths: _s.ageMonths,
-        celsius: _s.celsius,
-        koplik: _s.koplik,
-        score: _s.score,
-        level: _s.level,
-        notes: notesC.text.trim(),
-        lat: _s.lat,
-        lng: _s.lng,
-        imagePath: _s.imagePath,
-        synced: false,
-      );
-      await AppDb.save(updated);
-      if (mounted) {
-        setState(() => _s = updated);
-        toast(context, 'Perubahan disimpan ke database terenkripsi');
-      }
-    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final hasImg = _s.imagePath != null && File(_s.imagePath!).existsSync();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detail Rekam Pasien'),
-        actions: [
-          IconButton(tooltip: 'Edit Catatan', onPressed: _editNotes, icon: const Icon(Icons.edit_outlined)),
+  Widget _summarySquareCard({
+    required String title,
+    required int count,
+    required String sub,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: _s.level.color, borderRadius: BorderRadius.circular(20)),
-          child: Column(children: [
-            Icon(_s.level.icon, size: 42, color: _s.level.onColor),
-            const SizedBox(height: 6),
-            Text('STATUS: ${_s.level.label} (${(_s.score * 100).toInt()}%)',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: _s.level.onColor)),
-            const SizedBox(height: 8),
-            Text(_s.level.advice, textAlign: TextAlign.center, style: TextStyle(color: _s.level.onColor)),
-          ]),
-        ),
-        const SizedBox(height: 16),
-
-        if (_s.level != RiskLevel.safe) ...[
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: C.critical),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SopScreen(initialTab: 0))),
-                icon: const Icon(Icons.shield_rounded),
-                label: const Text('Buka SOP Isolasi'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => launchUrl(Uri.parse('tel:119')),
-                icon: const Icon(Icons.call_rounded, color: C.critical),
-                label: const Text('Panggil 119', style: TextStyle(color: C.critical)),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 16),
-        ],
-
-        if (hasImg) ...[
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: SizedBox(
-                width: 220,
-                height: 220,
-                child: Stack(fit: StackFit.expand, children: [
-                  Image.file(File(_s.imagePath!), fit: BoxFit.cover),
-                  CustomPaint(painter: BoundingBoxPainter(confidence: _s.koplik, color: _s.level.color)),
-                ]),
-              ),
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 14,
+            backgroundColor: color.withValues(alpha: .12),
+            child: Icon(icon, size: 16, color: color),
           ),
-          const SizedBox(height: 16),
-        ],
-
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(children: [
-              _Row('UUID Anonim', '${_s.id.substring(0, 13)}…'),
-              _Row('Nama Pasien', _s.patientName),
-              _Row('Usia', '${_s.ageMonths ~/ 12} thn ${_s.ageMonths % 12} bln (${_s.ageMonths} bln)'),
-              _Row('Jenis Kelamin', _s.gender == 'L' ? 'Laki-laki' : 'Perempuan'),
-              _Row('Suhu Tubuh', '${_s.celsius.toStringAsFixed(1)} °C'),
-              _Row('Measles AI Conf.', '${(_s.koplik * 100).toStringAsFixed(1)}%'),
-              _Row('Skor Multimodal', '${(_s.score * 100).toInt()}% (0.6×T + 0.4×C)'),
-              _Row('Waktu Periksa',
-                  '${_s.at.day}/${_s.at.month}/${_s.at.year} ${_s.at.hour.toString().padLeft(2, '0')}:${_s.at.minute.toString().padLeft(2, '0')}'),
-              if (_s.lat != null && _s.lng != null)
-                _Row('Koordinat GPS', '${_s.lat!.toStringAsFixed(4)}, ${_s.lng!.toStringAsFixed(4)}'),
-              if (_s.notes.isNotEmpty) _Row('Catatan Klinis', _s.notes),
-              _Row('Status Cloud', _s.synced ? 'Tersinkronisasi ✓' : 'Tersimpan Lokal (AES-256)'),
-            ]),
+          const SizedBox(height: 10),
+          Text(
+            '$count',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: C.ink),
           ),
-        ),
-      ]),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.ink),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sub,
+            style: const TextStyle(fontSize: 9, color: C.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
-}
 
-class _Row extends StatelessWidget {
-  final String label, value;
-  const _Row(this.label, this.value);
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 135, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
-        ]),
-      );
+  Widget _patientListRow(Screening p) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => PatientDetailScreen(record: p, onUpdated: _load)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              // Avatar bulat
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: const Color(0xFFEDEDED),
+                child: Text(
+                  p.patientName.isNotEmpty ? p.patientName[0].toUpperCase() : '?',
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: C.ink),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Nama & Umur/Lokasi
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.patientName,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: C.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${p.ageMonths ~/ 12} thn • ${p.notes.isNotEmpty ? p.notes.split('|').first.trim() : "Posko Lapangan"}',
+                      style: const TextStyle(fontSize: 12, color: C.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Status Pill badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.level.color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  p.level.label,
+                  style: TextStyle(color: p.level.color, fontWeight: FontWeight.w800, fontSize: 11),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFFBDBDBD)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

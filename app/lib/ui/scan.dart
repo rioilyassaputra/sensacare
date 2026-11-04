@@ -15,7 +15,7 @@ import '../data/db.dart';
 import '../main.dart';
 import '../services/ai.dart';
 import 'common.dart';
-import 'home.dart';
+import 'patient_detail.dart';
 import 'sop.dart';
 
 enum _Step { data, photo, result }

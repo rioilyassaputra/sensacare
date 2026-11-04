@@ -8,7 +8,7 @@ import '../core/risk.dart';
 import '../data/db.dart';
 import '../main.dart';
 import 'common.dart';
-import 'home.dart';
+import 'patient_detail.dart';
 
 /// Field Coordinator Analytics Dashboard (§2.1.4.8) + GPS Hotspot Distribution (Phase 2) + CSV Export.
 class AnalyticsScreen extends StatefulWidget {

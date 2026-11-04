@@ -11,6 +11,8 @@ class C {
   static const ink = Color(0xFF0F2A2E);
   static const muted = Color(0xFF51666A);
   static const bg = Color(0xFFF4FBF9);
+  static const wireframeBg = Color(0xFFA5A5A5);
+  static const cardBg = Colors.white;
   static const safe = Color(0xFF1FA67A);
   static const warning = Color(0xFFFFB300);
   static const critical = Color(0xFFFF5252);
@@ -81,15 +83,37 @@ class LevelChip extends StatelessWidget {
 }
 
 class Logo extends StatelessWidget {
+  final double? width;
+  final double? height;
+  final bool white;
   final double size;
-  const Logo({super.key, this.size = 88});
+  const Logo({super.key, this.width, this.height, this.white = false, this.size = 88});
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(size * .3)),
-        child: Icon(Icons.health_and_safety_rounded, color: C.ink, size: size * .6, semanticLabel: 'Sensacare'),
-      );
+  Widget build(BuildContext context) {
+    final assetPath = white ? 'assets/images/logo_sensacare_white.png' : 'assets/images/logo_sensacare.png';
+    return Image.asset(
+      assetPath,
+      width: width ?? (height != null ? null : size * 2.2),
+      height: height ?? size,
+      fit: BoxFit.contain,
+      errorBuilder: (ctx, err, stack) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: white ? Colors.white24 : C.primary,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'SensaCare',
+          style: TextStyle(
+            color: white ? Colors.white : C.ink,
+            fontWeight: FontWeight.w800,
+            fontSize: (height ?? size) * 0.45,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void toast(BuildContext c, String m) => ScaffoldMessenger.of(c)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(m)));
