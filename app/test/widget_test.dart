@@ -5,26 +5,30 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:typed_data';
 
-import 'package:sensacare/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:sensacare/core/risk.dart';
+import 'package:sensacare/services/ai.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Multimodal risk formula R = 0.6*T + 0.4*C and level thresholds', () {
+    final safe = Risk.of(celsius: 36.6, koplikConfidence: 0.1);
+    expect(safe.level, RiskLevel.safe);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final warn = Risk.of(celsius: 38.0, koplikConfidence: 0.55);
+    expect(warn.level, RiskLevel.warning);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    final crit = Risk.of(celsius: 39.5, koplikConfidence: 0.9);
+    expect(crit.level, RiskLevel.critical);
+    expect(crit.score, greaterThanOrEqualTo(0.7));
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('MeaslesDetector.preprocess center-crops and resizes to 224x224 RGB', () {
+    final src = img.Image(width: 320, height: 240);
+    final jpg = Uint8List.fromList(img.encodeJpg(src));
+    final rgb = MeaslesDetector.preprocess(jpg);
+    expect(rgb.length, 224 * 224 * 3);
   });
 }
