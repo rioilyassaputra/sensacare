@@ -1,0 +1,11 @@
+{
+  "dataset": "synthetic",
+  "n_val": 80,
+  "accuracy": 0.9875,
+  "sensitivity": 0.9743589743589743,
+  "specificity": 1.0,
+  "size_mb": 2.712736,
+  "desktop_latency_ms": 23.647949999940465,
+  "input": "uint8",
+  "output": "float32"
+}

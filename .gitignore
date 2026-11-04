@@ -1,0 +1,13 @@
+.venv
+__pycache__
+*.pyc
+build/
+.gradle/
+.dart_tool/
+.idea/
+*.iml
+.metadata
+.packages
+ml/data/
+train.log
+*.tflite
