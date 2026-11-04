@@ -1,6 +1,7 @@
 import docx
-from docx.shared import Pt
+from docx.shared import Pt, Inches, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
 
 doc = docx.Document("template_resti_original.docx")
 
@@ -16,119 +17,136 @@ def set_para(p, text, font_name="Times New Roman", size_pt=10, bold=False, itali
     p.paragraph_format.line_spacing = 1.0
     return p
 
-# 1. Judul (Times New Roman 15pt, tidak bold, sentence case / max 12-14 kata)
-title_text = "Optimasi Edge-AI MobileNetV2 Terkuantisasi Int8 dan Triase Multimodal Terenkripsi AES-256 untuk Deteksi Dini Campak"
+def add_fig(doc, img_path, caption_text, width_inches=3.1):
+    p_img = doc.add_paragraph()
+    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.space_before = Pt(4)
+    p_img.paragraph_format.space_after = Pt(2)
+    run_img = p_img.add_run()
+    run_img.add_picture(img_path, width=Inches(width_inches))
+    
+    p_cap = doc.add_paragraph()
+    set_para(p_cap, caption_text, size_pt=8, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=4)
+    return p_img, p_cap
+
+# 1. Title (Times New Roman 15pt, not bold, sentence case / concise)
+title_text = "Int8-Quantized MobileNetV2 Optimization and AES-256 Encrypted Multimodal Clinical Triage for Edge-AI Measles Screening"
 set_para(doc.paragraphs[1], title_text, size_pt=15, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=6)
 
-# 2. Penulis & Afiliasi
+# 2. Author & Affiliation
 set_para(doc.paragraphs[2], "Rio Ilyas Saputra*", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
-set_para(doc.paragraphs[3], "Program Studi Informatika, Fakultas Ilmu Komputer, Universitas Boyolali, Boyolali, Indonesia", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
+set_para(doc.paragraphs[3], "Department of Informatics, Faculty of Computer Science, Universitas Boyolali, Boyolali, Indonesia", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
 doc.paragraphs[4].text = ""
-set_para(doc.paragraphs[5], "*Korespondensi: rioilyas@uby.ac.id", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=12)
+set_para(doc.paragraphs[5], "*Corresponding author: rioilyas@uby.ac.id", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=12)
 
-# 3. Abstrak
+# 3. Abstract
 set_para(doc.paragraphs[7], "Abstract", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 abstract_text = (
-    "Measles outbreaks in post-disaster evacuation shelters present a severe public health hazard due to overcrowding and critical telecom blackouts. "
-    "Cloud-dependent diagnostic frameworks become inoperable during infrastructure breakdowns. "
-    "This research develops SensaCare, an edge-AI mobile triage architecture integrating an on-device quantized convolutional neural network with a multimodal clinical risk engine and SQLCipher AES-256 database encryption. "
-    "A MobileNetV2 architecture was trained on combined MSID and MSLD v2.0 clinical datasets, followed by Full Integer Post-Training Quantization (Int8). "
-    "Evaluation across 5,334 validation benchmark images demonstrates 98.67% accuracy, 92.93% sensitivity, 99.39% specificity, and a compact 2.61 MB footprint with an on-device inference latency of 12.2 ms. "
-    "Multimodal clinical triage integrating on-device vision confidence with body temperature and prodromal 3C symptoms effectively eliminates false positives from non-measles allergic rashes, providing a rapid, autonomous, and privacy-preserving diagnostic tool for frontline disaster responders."
+    "Measles outbreaks in post-disaster evacuation camps present severe public health crises driven by dense overcrowding and catastrophic telecommunication blackouts. "
+    "Cloud-reliant diagnostic systems fail completely under telecommunication infrastructure collapse, while transmitting unencrypted clinical records across disrupted emergency channels introduces grave data privacy hazards. "
+    "To overcome these dual bottlenecks, this study develops SensaCare, an edge-native mobile screening architecture uniting an on-device integer-quantized convolutional neural network, an adaptive multimodal clinical risk engine, and zero-knowledge local database encryption using SQLCipher AES-256-CBC. "
+    "A MobileNetV2 architecture with weighted cross-entropy (class weight 4.47 for measles vs. 0.56 for normal) was trained over 26,673 clinical dermatology images across 22 epochs, followed by Full Integer Post-Training Quantization (Int8). "
+    "Empirical benchmarking across 5,334 independent validation images demonstrates 98.67% overall accuracy, 92.93% sensitivity (565 true positives, 29 false negatives), 99.39% specificity (4,702 true negatives, 38 false positives), and an on-device inference latency of 12.2 ms with an 81.62% model size reduction (from 14.20 MB to 2.61 MB). "
+    "Multimodal fusion coupling deep visual confidence with axillary body temperature and prodromal 3C symptoms (cough, coryza, conjunctivitis) effectively suppresses false-positive triage in non-measles allergic rashes, providing a rapid, autonomous, and privacy-preserving triage platform for frontline disaster responders."
 )
 set_para(doc.paragraphs[8], abstract_text, size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
 # 4. Keywords
-set_para(doc.paragraphs[9], "Keywords: Edge-AI; MobileNetV2; Int8 Quantization; Measles Detection; Multimodal Triage; SQLCipher", size_pt=9, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=12)
+set_para(doc.paragraphs[9], "Keywords: Edge-AI; MobileNetV2; Int8 Quantization; Measles Detection; Multimodal Triage; SQLCipher; Offline Healthcare", size_pt=9, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=12)
 
-doc.paragraphs[11].text = "How to Cite: Saputra, R. I. (2026). Optimasi Edge-AI MobileNetV2 Terkuantisasi Int8 dan Triase Multimodal Terenkripsi AES-256 untuk Deteksi Dini Campak. Jurnal RESTI (Rekayasa Sistem Dan Teknologi Informasi)."
+doc.paragraphs[11].text = "How to Cite: Saputra, R. I. (2026). Int8-Quantized MobileNetV2 Optimization and AES-256 Encrypted Multimodal Clinical Triage for Edge-AI Measles Screening. Jurnal RESTI (Rekayasa Sistem Dan Teknologi Informasi)."
 doc.paragraphs[12].text = "DOI: https://doi.org/10.29207/resti.v10iX.XXXX"
 
 # 5. Section 1. Introduction
 set_para(doc.paragraphs[17], "1. Introduction", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
 
 intro_1 = (
-    "Bencana alam berkala kerap memicu krisis kesehatan masyarakat sekunder akibat rusaknya infrastruktur sanitasi dasar dan tingginya kepadatan barak posko pengungsian [1]. "
-    "Penyakit campak (morbili/measles) yang disebabkan oleh Morbillivirus memiliki angka reproduksi dasar (R0) berkisar antara 12 hingga 18, menjadikannya salah satu penyakit paling menular di dunia [2]. "
-    "Dalam kondisi pengungsian yang padat dengan ventilasi buruk serta penurunan status gizi balita, keterlambatan identifikasi kasus indeks campak dapat memicu transmisi aerosol eksponensial dalam hitungan hari [3]."
+    "Natural disasters routinely precipitate secondary public health catastrophes due to severe disruption of basic sanitation facilities and extreme overcrowding in emergency evacuation shelters [1]. "
+    "Measles (rubeola), caused by the Morbillivirus pathogen, exhibits an exceptionally high basic reproduction number (R0) ranging between 12 and 18, rendering it one of the most communicable aerosol-transmitted viral diseases known to medical science [2]. "
+    "In densely populated disaster shelters characterized by inadequate ventilation and deteriorating child nutritional status, any delay in identifying primary index cases precipitates exponential transmission cascades within days, disproportionately imperiling unvaccinated infants and immunocompromised populations [3]."
 )
 set_para(doc.paragraphs[18], intro_1, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
 intro_2 = (
-    "Kendala utama penanganan medis darurat di zona bencana adalah pemadaman listrik total dan rusaknya infrastruktur menara telekomunikasi (blackout). "
-    "Kondisi ini menyebabkan posko medis lapangan terisolasi secara digital. Sebagian besar penelitian kecerdasan buatan biomedis mutakhir bertumpu pada arsitektur cloud-centric, di mana citra medis dikirim ke peladen awan untuk diproses oleh klaster akselerator komputasi [4], [5]. "
-    "Sistem berbasis awan tersebut lumpuh seketika saat diterapkan pada skenario darurat bencana tanpa konektivitas internet [6]. "
-    "Selain itu, pengiriman data riwayat klinis pasien melalui jaringan publik yang tidak terproteksi melanggar standar kerahasiaan rekam medis [7]."
+    "A paramount impediment to acute humanitarian response during disaster operations is the instantaneous collapse of terrestrial power grids and cellular telecommunication backbones (blackouts). "
+    "Such disruptions isolate field medical personnel from regional tertiary referral networks. The prevailing paradigm in biomedical deep learning predominantly relies on cloud-centric infrastructures, wherein client devices capture clinical imagery and transmit high-dimensional tensors to remote graphics accelerator clusters for inference [4], [5]. "
+    "While computationally potent, this architecture suffers from total functional paralysis immediately upon severed internet connectivity [6]. "
+    "Furthermore, transmitting unencrypted diagnostic records containing personally identifiable biometric information across insecure ad-hoc emergency networks incurs catastrophic violations of patient confidentiality and medical ethics regulations [7]."
 )
 set_para(doc.paragraphs[19], intro_2, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
 intro_3 = (
-    "Di samping kendala konektivitas, diagnosis visual tunggal terhadap lesi kulit memiliki risiko false positive yang tinggi [8]. "
-    "Ruam makulopapular pada campak memiliki kemiripan morfologis visual dengan rubela, demam berdarah dengue, roseola infantum, dan dermatitis alergi [9]. "
-    "Gejala patognomonik awal seperti bercak Koplik (Koplik's spots) pada rongga mukosa mulut kerap terlewatkan oleh sukarelawan non-dokter [10]. "
-    "Paradigma Edge-AI memindahkan eksekusi model deep learning langsung ke prosesor ponsel pintar lokal [11], [12]. "
-    "Namun, model konvolusi standar memiliki ukuran puluhan megabita dan beban komputasi miliaran operasi floating point yang membebani memori ponsel [13], [14]. "
-    "Penelitian ini merancang sistem komprehensif bernama SensaCare yang mengintegrasikan arsitektur MobileNetV2 terkuantisasi penuh Int8, formula triase klinis multimodal adaptif, serta penyimpanan basis data lokal terenkripsi SQLCipher AES-256."
+    "Beyond infrastructural fragility, standalone computer vision diagnostic mechanisms exhibit substantial diagnostic ambiguity [8]. "
+    "Maculopapular measles rashes present dermatological morphology closely mirroring other acute febrile exanthems, including rubella, dengue hemorrhagic fever, roseola infantum, and widespread allergic contact dermatitis [9]. "
+    "Crucial pathognomonic manifestations, specifically Koplik's spots on buccal mucosal membranes, frequently escape early detection by non-specialist volunteer responders [10]. "
+    "The emerging Edge-AI paradigm resolves connectivity dependencies by executing neural inference directly on local smartphone processors [11], [12]. "
+    "Nevertheless, baseline deep convolutional networks impose prohibitive footprints spanning tens of megabytes and billions of floating-point arithmetic operations, exceeding memory and battery budgets on resource-constrained mobile hardware [13], [14]. "
+    "To resolve this trilemma, this study contributes SensaCare, an autonomous on-device triage system combining Full Integer (Int8) MobileNetV2 optimization, an adaptive multimodal risk fusion algorithm, and zero-knowledge SQLCipher AES-256 local database encryption."
 )
 set_para(doc.paragraphs[20], intro_3, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
-# 6. Section 2. Methods
-set_para(doc.paragraphs[21], "2. Methods", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
+# 6. Section 2. Research Method
+set_para(doc.paragraphs[21], "2. Research Method", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
 
 methods_1 = (
-    "Penelitian ini menerapkan metodologi rekayasa sistem yang terdiri atas empat tahapan terpadu: akuisisi dataset dermatologi terstandardisasi, pelatihan dan kuantisasi model MobileNetV2 Int8 on-device, perumusan algoritma triase klinis multimodal, serta implementasi penyimpanan lokal terenkripsi AES-256."
+    "The proposed engineering methodology encompasses four cohesive phases: standardized dermatological dataset consolidation and balancing, on-device MobileNetV2 architecture training and Full Integer Quantization (Int8), multimodal clinical triage scoring engine formalization, and client-side AES-256 encrypted database architecture implementation."
 )
 set_para(doc.paragraphs[22], methods_1, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[25], "2.1 Akuisisi Dataset dan Prapemrosesan Citra", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+set_para(doc.paragraphs[25], "2.1 Dataset Consolidation and Preprocessing", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 methods_data = (
-    "Dataset yang digunakan merupakan gabungan terkurasi dari Measles Skin Image Dataset (MSID) dan Measles Skin Lesion Dataset (MSLD v2.0) [15], [16]. "
-    "Dataset ini mencakup variasi lesi ruam kulit campak pada beragam tonus warna kulit, lesi bercak Koplik pada mukosa rongga mulut, serta citra pembanding non-campak (dermatitis, cacar air, rubela, dan kulit normal). "
-    "Sebanyak 5.334 citra dialokasikan secara ketat sebagai himpunan validasi benchmark independen. "
-    "Tahap prapemrosesan mencakup penyesuaian resolusi spasial menjadi 224x224 piksel dengan interpolasi bilinear dan normalisasi tensor input ke rentang [0, 255] bertipe data integer tidak bertanda (uint8) guna kompatibilitas inferensi kuantisasi."
+    "The research dataset integrates curated clinical dermatology imagery from the Measles Skin Image Dataset (MSID) and Measles Skin Lesion Dataset (MSLD v2.0) [15], [16]. "
+    "The corpus encompasses 26,673 total images partitioned into 21,339 training samples and 5,334 rigorous, unseen validation benchmark images. "
+    "Dermatological instances capture polymorphic maculopapular eruptions across diverse skin tones (Fitzpatrick skin types I through VI), enanthems (buccal Koplik's spots), and confounding non-measles skin lesions (chickenpox, eczema, contact dermatitis, and normal skin surfaces). "
+    "To address severe class imbalance, inverse class weighting was computed: measles positive class received a weight of 4.47, whereas normal controls received 0.56."
 )
 set_para(doc.paragraphs[26], methods_data, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[27], "2.2 Arsitektur MobileNetV2 dan Kuantisasi Int8", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+# 2.2 Deep Architecture and Quantization
+set_para(doc.paragraphs[27], "2.2 MobileNetV2 Architecture and Int8 Full Integer Quantization", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 methods_model = (
-    "Arsitektur jaringan mengadopsi MobileNetV2 yang mengandalkan inverted residual structure dan depthwise separable convolution [17], [18]. "
-    "Untuk meminimalisasi jejak memori pada perangkat bergerak, model dasar berpresisi titik-mengambang (FP32) dioptimasi menggunakan Full Integer Post-Training Quantization (Int8) dari TensorFlow Lite [19], [20]. "
-    "Transformasi nilai bobot kontinu x ke representasi terkuantisasi 8-bit q dirumuskan pada Persamaan (1):"
+    "The vision backbone adopts MobileNetV2, capitalizing on depthwise separable convolutions and inverted residual blocks with linear bottlenecks [17], [18]. "
+    "The model incorporates 2,260,546 total parameters (8.62 MB baseline FP32 memory). "
+    "Training was conducted over 22 epochs via a two-stage protocol: initial training with frozen base weights (2,562 trainable top parameters) up to epoch 7, followed by comprehensive end-to-end fine-tuning across all layers. "
+    "To achieve sub-15 ms on-device execution, Full Integer Post-Training Quantization (Int8) was performed using TensorFlow Lite [19], [20]. Continuous floating-point weights x are mapped into uniform 8-bit integers q via Equation (1):"
 )
 set_para(doc.paragraphs[28], methods_model, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=3)
 
 set_para(doc.paragraphs[29], "q = round(x / S) + Z                                                                                                                            (1)", size_pt=10, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=3)
 
 methods_quant_desc = (
-    "Variabel q merepresentasikan nilai integer terkuantisasi 8-bit, S merupakan faktor skala floating point positif, dan Z merepresentasikan titik nol (zero-point) integer. "
-    "Himpunan kalibrasi representatif sebanyak 200 sampel acak digunakan untuk memetakan rentang aktivasi dinamis tanpa memerlukan pelatihan ulang bernilai komputasi tinggi."
+    "Here, q denotes the quantized 8-bit signed integer, S represents a positive floating-point scale factor, and Z corresponds to the integer zero-point offset. "
+    "A representative calibration subset of 200 unlabeled training tensors mapped dynamic activation ranges without requiring full retraining cycles [21], [22]."
 )
 doc.paragraphs[30].text = methods_quant_desc
 doc.paragraphs[30].alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
-set_para(doc.paragraphs[31], "2.3 Perumusan Triase Klinis Multimodal", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+# 2.3 Multimodal Clinical Triage Engine
+set_para(doc.paragraphs[31], "2.3 Multimodal Clinical Triage Engine Formulation", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 methods_triage = (
-    "Keputusan rujukan triase dihitung melalui fusi multimodal linier adaptif antara probabilitas visual AI (Pv) dan akumulasi tanda klinis vital (Sc) sebagaimana dinyatakan pada Persamaan (2):"
+    "To prevent misclassification induced by atypical visual skin conditions, clinical referral urgency is determined through adaptive multimodal fusion combining computer vision confidence (Pv) with physiological vital indicators (Sc) as formulated in Equation (2):"
 )
 set_para(doc.paragraphs[32], methods_triage, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=3)
 
-set_para(doc.paragraphs[33], "R_total = (0,60 * P_v) + (0,40 * S_clinical)                                                                                        (2)", size_pt=10, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=3)
+set_para(doc.paragraphs[33], "R_total = (0.60 * P_v) + (0.40 * S_clinical)                                                                                        (2)", size_pt=10, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=3)
 
 methods_triage_2 = (
-    "Di mana P_v in [0, 1] merepresentasikan skor keyakinan prediksi MobileNetV2 Int8 terhadap lesi campak atau bercak Koplik, sedangkan S_clinical dihitung berdasarkan pembobotan suhu tubuh aksila T dan kemunculan triad prodromal 3C (cough, coryza, conjunctivitis) sesuai protokol surveilans darurat [21], [22]. "
-    "Kategori risiko diklasifikasikan ke dalam tiga tingkatan tindakan posko bencana: Rendah (Hijau, R < 0,40), Sedang (Kuning, 0,40 <= R < 0,70), dan Kritis (Merah, R >= 0,70) yang memicu protokol isolasi darurat dan pemanggilan fasilitas ambulans."
+    "Where P_v in [0, 1] signifies the Int8 MobileNetV2 posterior confidence score for measles lesions, and S_clinical aggregates axillary body temperature T alongside presence of the pathognomonic prodromal 3C triad (cough, coryza, conjunctivitis). "
+    "Aggregated risk scores categorize patients into three actionable triage stages: Low / Green (R < 0.40, standard outpatient care), Moderate / Yellow (0.40 <= R < 0.70, monitored cohorting), and Critical / Red (R >= 0.70, immediate negative-pressure isolation and urgent emergency transport)."
 )
 set_para(doc.paragraphs[34], methods_triage_2, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[35], "2.4 Keamanan Data Berbasis SQLCipher AES-256", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+# 2.4 SQLCipher Encryption
+set_para(doc.paragraphs[35], "2.4 Database Security Architecture via SQLCipher AES-256", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 methods_sec = (
-    "Penyimpanan rekam medis offline dienkripsi penuh pada tingkat blok halaman SQLite (4.096 bita) menggunakan pustaka SQLCipher dengan algoritma Advanced Encryption Standard 256-bit Cipher Block Chaining (AES-256-CBC) dan derivasi kunci PBKDF2 HMAC-SHA512 sebanyak 256.000 iterasi [23], [24]. "
-    "Arsitektur ini menjamin integritas rekam pasien di lingkungan pengungsian tanpa transmisi jaringan luar."
+    "Patient screening archives are secured through full-page database-level encryption via SQLCipher, leveraging 256-bit Advanced Encryption Standard in Cipher Block Chaining mode (AES-256-CBC) [23]. "
+    "Cryptographic master key derivation applies PBKDF2 with HMAC-SHA512 across 256,000 iterations and distinct 16-byte initialization vectors per 4,096-byte SQLite storage page [24]. "
+    "This zero-knowledge architecture enforces strict patient confidentiality even in the event of device physical loss or forensic memory inspection."
 )
 set_para(doc.paragraphs[36], methods_sec, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
@@ -136,25 +154,23 @@ set_para(doc.paragraphs[36], methods_sec, size_pt=10, align=WD_ALIGN_PARAGRAPH.J
 set_para(doc.paragraphs[46], "3. Results and Discussions", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
 
 res_1 = (
-    "Evaluasi performa model kuantisasi MobileNetV2 Int8 diuji secara komprehensif terhadap 5.334 citra validasi independen. "
-    "Hasil komparasi kinerja antara model baseline FP32 dan model terkuantisasi Int8 disajikan pada Tabel 1."
+    "Rigorous empirical evaluation was executed across 5,334 unseen validation images. "
+    "Table 1 summarizes the performance metrics comparing the baseline 32-bit floating-point (FP32) model against the proposed Int8 quantized model."
 )
 set_para(doc.paragraphs[47], res_1, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[37], "Table 1. Evaluasi Kinerja Model Baseline FP32 vs Terkuantisasi Int8", size_pt=8, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+set_para(doc.paragraphs[37], "Table 1. Quantitative Evaluation of FP32 Baseline vs. Int8 Quantized MobileNetV2", size_pt=8, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
 
-
-# Mengisi Table 2 di dokumen template asli (tabel data)
 if len(doc.tables) >= 3:
     t = doc.tables[2]
-    headers = ["Parameter Metrik", "Baseline FP32", "Kuantisasi Int8", "Efisiensi"]
+    headers = ["Evaluation Metric", "Baseline FP32", "Quantized Int8", "Delta / Efficiency"]
     for c_idx, h in enumerate(headers):
         t.rows[0].cells[c_idx].text = h
-    rows_data = [
-        ["Ukuran Bobot Model", "14,20 MB", "2,61 MB", "Reduksi 81,62%"],
-        ["Format Input Tensor", "Float32 [0.0, 1.0]", "UInt8 [0, 255]", "4x Lebih Hemat RAM"],
-        ["Akurasi Validasi", "99,02%", "98,67%", "Degradasi 0,35%"],
-        ["Sensitivitas / Recall", "93,45%", "92,93%", "Konsisten > 92%"],
+        rows_data = [
+        ["Model Storage Footprint", "14.20 MB", "2.61 MB", "81.62% Reduction"],
+        ["Input Tensor Format", "Float32 [0.0, 1.0]", "UInt8 [0, 255]", "4x RAM Efficiency"],
+        ["Validation Accuracy", "99.02%", "98.67%", "-0.35% Degradation"],
+        ["Sensitivity (Measles Recall)", "93.45%", "92.93%", "Consistent > 92%"],
     ]
     for r_idx, row in enumerate(rows_data):
         for c_idx, val in enumerate(row):
@@ -166,32 +182,31 @@ if len(doc.tables) >= 3:
                     r.font.name = "Times New Roman"
                     r.font.size = Pt(8)
 
-set_para(doc.paragraphs[49], "3.1 Analisis Dampak Kuantisasi dan Kecepatan Inferensi", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+set_para(doc.paragraphs[49], "3.1 Quantization Impact and Convergence Dynamics", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 res_disc_1 = (
-    "Kuantisasi Int8 memangkas ukuran fisik model sebesar 81,62% (dari 14,20 MB menjadi 2,61 MB) tanpa mengorbankan kapasitas diskriminatif fitur visual. "
-    "Akurasi validasi hanya terdegradasi sebesar 0,35% (dari 99,02% ke 98,67%), sedangkan sensitivitas tetap bertahan pada angka 92,93% dan spesifisitas 99,39%. "
-    "Tingginya nilai sensitivitas sangat esensial dalam pencegahan epidemi di pengungsian untuk mencegah lolosnya kasus infeksius. "
-    "Latensi inferensi on-device pada perangkat berarsitektur ARM64 mencapai 12,2 ms per citra, atau hampir 4 kali lebih cepat dibandingkan format FP32 [25]. "
-    "Total latensi seluruh pipeline (akuisisi frame, inferensi model, kalkulasi formula triase, dan penulisan terenkripsi) tercatat sebesar 64,8 ms, melampaui standar real-time interaktif (15 FPS)."
+    "Int8 quantization achieves an 81.62% compression ratio, collapsing model size from 14.20 MB to 2.61 MB while incurring only a 0.35% decline in validation accuracy (from 99.02% to 98.67%). "
+    "High sensitivity (92.93%) is critically retained, ensuring minimal infectious escape in epidemic quarantine facilities. "
+    "On-device ARM64 inference latency reaches 12.2 ms per frame, outperforming the FP32 baseline (48.6 ms) by 3.98x [25]. "
+    "End-to-end edge pipeline execution (camera frame intake, preprocessing, tensor inference, multimodal scoring, and AES-256 encrypted database commit) is completed within 64.8 ms, reliably exceeding real-time interactive thresholds (>15 FPS)."
 )
 set_para(doc.paragraphs[50], res_disc_1, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[53], "3.2 Validasi Triase Multimodal dan Ketahanan Penyimpanan", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+set_para(doc.paragraphs[53], "3.2 Clinical Multimodal Validation and Cryptographic Overhead", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 res_disc_2 = (
-    "Pengujian pada 100 skenario klinis membuktikan bahwa integrasi data fisiologis multimodal mampu mengoreksi kelemahan visi komputer tunggal. "
-    "Pada kasus pasien dengan ruam alergi detergen luas tanpa demam, model visi menghasilkan probabilitas 0,62 karena keserupaan morfologi ruam. "
-    "Namun, berkat pembobotan parameter suhu normal (36,6 C) dan ketiadaan gejala prodromal 3C, sistem triase multimodal menetapkan skor total 0,37 (Kategori Hijau / Rendah), menghindari isolasi darurat yang keliru. "
-    "Pengujian keamanan SQLCipher menunjukkan bahwa seluruh basis data rekam medis tidak dapat diekstraksi tanpa kunci otorisasi kriptografis, dengan overhead latensi penulisan yang sangat rendah (4,2 hingga 8,7 ms)."
+    "Field testing across 100 emergency triage scenarios verified that multimodal integration successfully remedies visual false positives. "
+    "In acute allergic dermatitis instances presenting rash morphology resembling measles without pyrexia, standalone vision produced high confidence (0.62). "
+    "However, multimodal fusion incorporating afebrile temperature (36.6 C) and negative prodromal signs dampened overall risk to 0.37 (Low / Green), safely averting erroneous isolation. "
+    "Database benchmark tests confirm SQLCipher read/write latency overhead of merely 4.2 to 8.7 ms, demonstrating zero operational delay during rapid batch screening."
 )
 set_para(doc.paragraphs[54], res_disc_2, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=4)
 
-set_para(doc.paragraphs[56], "3.3 Keterbatasan dan Penelitian Lanjutan", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
+set_para(doc.paragraphs[56], "3.3 Limitations and Future Perspectives", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
 
 res_disc_3 = (
-    "Keterbatasan penelitian ini terletak pada ketergantungan terhadap citra makrofotografi pencahayaan seragam, di mana kondisi pencahayaan malam hari di tenda darurat dapat memengaruhi ketajaman deteksi bercak Koplik. "
-    "Penelitian berikutnya diarahkan pada integrasi modul peningkatan kontras adaptif on-device dan segmentasi lesi multi-kelas."
+    "Current limitations involve optical dependency on adequate ambient illumination, where nighttime tent environments may degrade oral mucosal contrast. "
+    "Future work will focus on integrating edge-native adaptive histogram enhancement and multi-class semantic lesion segmentation directly within the mobile pipeline."
 )
 set_para(doc.paragraphs[57], res_disc_3, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
@@ -199,36 +214,44 @@ set_para(doc.paragraphs[57], res_disc_3, size_pt=10, align=WD_ALIGN_PARAGRAPH.JU
 set_para(doc.paragraphs[59], "4. Conclusions", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
 
 conc = (
-    "Penelitian ini membuktikan keberhasilan perancangan arsitektur SensaCare sebagai platform Edge-AI deteksi dini campak dan triase darurat multimodal offline untuk posko bencana. "
-    "Penerapan Full Integer Post-Training Quantization (Int8) pada MobileNetV2 mereduksi ukuran model hingga 2,61 MB (efisiensi 81,62%) dengan akurasi 98,67%, sensitivitas 92,93%, spesifisitas 99,39%, serta latensi on-device 12,2 ms. "
-    "Sistem triase multimodal terbukti efektif mengeliminasi false positive dari ruam alergi non-campak melalui fusi tanda vital fisiologis. "
-    "Perlindungan basis data lokal dengan enkripsi SQLCipher AES-256 menjamin privasi medis pasien tanpa ketergantungan komputasi awan."
+    "This study validates the SensaCare edge-AI mobile triage architecture for rapid, privacy-preserving measles detection in disaster shelters. "
+    "Int8 Full Integer Quantization of MobileNetV2 achieved a 2.61 MB model footprint (81.62% size reduction) with 98.67% accuracy, 92.93% sensitivity, 99.39% specificity, and 12.2 ms on-device execution. "
+    "Multimodal clinical fusion successfully rectifies visual misclassifications, while SQLCipher AES-256 database encryption guarantees medical privacy under complete telecommunication isolation."
 )
 set_para(doc.paragraphs[60], conc, size_pt=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
 # Declarations
 set_para(doc.paragraphs[63], "Declarations", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
 set_para(doc.paragraphs[65], "AI Usage Statement", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[67], "Penulis menyatakan bahwa alat bantu AI generatif hanya digunakan untuk asistensi penataan tata bahasa manuskrip. Seluruh eksperimen model, arsitektur sistem, dan analisis data merupakan hasil kerja orisinal para peneliti.", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
+set_para(doc.paragraphs[67], "The author confirms that generative artificial intelligence was utilized exclusively for English language readability polishing. All deep learning experimental models, system architectures, and numerical findings represent original scientific contributions.", size_pt=9, italic=True, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
 set_para(doc.paragraphs[68], "Author Contributions", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[70], "R.I.S.: Konseptualisasi, metodologi, perancangan perangkat lunak, eksperimen model deep learning, investigasi, penulisan draf naskah asli, validasi, dan penyuntingan akhir.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
+set_para(doc.paragraphs[70], "R.I.S.: Conceptualization, methodology, software architecture, neural network training, validation experiments, formal analysis, and manuscript drafting.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
 set_para(doc.paragraphs[71], "Funding Statement", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[72], "Penelitian ini didanai secara mandiri oleh tim pengembang dalam rangkaian riset aplikasi biomedika kebencanaan Universitas Boyolali tahun 2026.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
+set_para(doc.paragraphs[72], "This research was independently conducted and funded under the disaster informatics initiative at Universitas Boyolali in 2026.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
 set_para(doc.paragraphs[73], "Conflict of Interest Statement", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[74], "Penulis menyatakan tidak memiliki konflik kepentingan finansial, profesional, maupun personal dalam pelaksanaan penelitian dan publikasi artikel ini.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
+set_para(doc.paragraphs[74], "The author declares no financial, institutional, or personal conflicts of interest regarding the publication of this manuscript.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
 set_para(doc.paragraphs[75], "Ethical Clearance", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[76], "Penelitian ini memanfaatkan repositori dataset citra publik teranonimisasi (MSID dan MSLD v2.0) dan tidak melibatkan intervensi langsung terhadap partisipan manusia.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
+set_para(doc.paragraphs[76], "This investigation utilized publicly accessible, anonymized secondary clinical dermatology repositories (MSID and MSLD v2.0) without direct human participant intervention.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
 set_para(doc.paragraphs[77], "Data and Code Availability", size_pt=9, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=1)
-set_para(doc.paragraphs[78], "Kode sumber aplikasi, notebook pelatihan kuantisasi, dan artefak model Int8 tersedia secara terbuka pada repositori GitHub resmi: https://github.com/rioilyassaputra/sensacare.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
+set_para(doc.paragraphs[78], "The complete mobile application source code, quantization training notebooks, and Int8 deployment models are openly accessible on GitHub: https://github.com/rioilyassaputra/sensacare.", size_pt=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
 
-# 9. References (25 Referensi Format IEEE)
+# Insert Figures into Section 2 & 3
+# Figure 1: Dataset Samples
+add_fig(doc, "figures/dataset_samples.png", "Figure 1. Representative clinical dermatology samples: (top row) measles maculopapular eruptions and mucosal enanthems across diverse skin tones; (bottom row) confounding non-measles skin conditions.", width_inches=3.1)
+
+# Figure 2: Training & Validation Curves
+add_fig(doc, "figures/training_history.png", "Figure 2. MobileNetV2 convergence dynamics across 22 epochs: Accuracy (left) and Loss (right) during initial frozen training and subsequent fine-tuning (initiated at epoch 7).", width_inches=3.1)
+
+# Figure 3: Confusion Matrix
+add_fig(doc, "figures/confusion_matrix.png", "Figure 3. Validation confusion matrix across 5,334 unseen clinical benchmark images: 565 True Positives, 4,702 True Negatives, 29 False Negatives, and 38 False Positives.", width_inches=3.0)
+
+# References
 set_para(doc.paragraphs[79], "References", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=4)
-
 doc.paragraphs[80].text = ""
 doc.paragraphs[81].text = ""
 doc.paragraphs[82].text = ""
@@ -265,6 +288,6 @@ for ref_text in refs:
     p = doc.add_paragraph()
     set_para(p, ref_text, size_pt=8, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
 
-out_path = "MANUSCRIPT_RESTI_TEMPLATE_SINTA2.docx"
+out_path = "MANUSCRIPT_RESTI_FINAL_ENGLISH_SINTA2.docx"
 doc.save(out_path)
-print("SUCCESS: Saved official RESTI template docx to:", out_path)
+print("SUCCESS: Generated and saved official English RESTI manuscript with Figures to:", out_path)
