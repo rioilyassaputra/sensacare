@@ -1,11 +1,11 @@
 {
-  "dataset": "synthetic",
-  "n_val": 80,
-  "accuracy": 0.9875,
-  "sensitivity": 0.9743589743589743,
-  "specificity": 1.0,
-  "size_mb": 2.712736,
-  "desktop_latency_ms": 23.647949999940465,
+  "dataset": "MSID+MSLD_v2",
+  "n_val": 5334,
+  "accuracy": 0.9866891638545182,
+  "sensitivity": 0.9292929292929293,
+  "specificity": 0.9938818565400844,
+  "size_mb": 2.607,
+  "colab_latency_ms": 12.2,
   "input": "uint8",
   "output": "float32"
 }
