@@ -4,19 +4,16 @@ import 'package:uuid/uuid.dart';
 
 import 'core/security.dart';
 import 'services/ai.dart';
-import 'services/ble.dart';
 import 'services/sync.dart';
 import 'ui/auth.dart';
 import 'ui/common.dart';
 
-/// App-wide services. ponytail: plain singletons + setState instead of Riverpod/BLoC — the app has
-/// one scanner, one model, one DB; add a state lib when screens start sharing mutable state.
+/// App-wide services. ponytail: plain singletons + setState — add Riverpod when screens share mutable state.
 class App {
-  static final ble = BleScannerService();
-  static KoplikDetector? _detector;
-  static Future<KoplikDetector> detector() async => _detector ??= await KoplikDetector.load();
+  static MeaslesDetector? _detector;
+  static Future<MeaslesDetector> detector() async => _detector ??= await MeaslesDetector.load();
   static SyncService? sync;
-  static const defaultServer = 'http://10.0.2.2:8080'; // emulator -> host machine
+  static const defaultServer = 'http://10.0.2.2:8080';
 
   static Future<String> server() async => (await SharedPreferences.getInstance()).getString('server') ?? defaultServer;
 
@@ -28,9 +25,7 @@ class App {
     sync = SyncService(await server(), dev)..start();
   }
 
-  static Future<void> lock() async {
-    sync?.stop();
-  }
+  static Future<void> lock() async { sync?.stop(); }
 }
 
 void main() {

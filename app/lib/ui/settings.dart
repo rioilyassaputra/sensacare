@@ -1,12 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/security.dart';
 import '../main.dart';
-import '../services/ble.dart';
 import 'auth.dart';
 import 'common.dart';
 
@@ -18,20 +15,11 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsState extends State<SettingsScreen> {
   String? _officer, _server;
-  ScannerState _ble = const ScannerState();
-  late final StreamSubscription _sub;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _sub = App.ble.states.listen((s) { if (mounted) setState(() => _ble = s); });
-  }
-
-  @override
-  void dispose() {
-    _sub.cancel();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -94,22 +82,6 @@ class _SettingsState extends State<SettingsScreen> {
             leading: const Icon(Icons.badge_outlined, color: C.primaryDark),
             title: const Text('Petugas'),
             subtitle: Text(_officer ?? '—'),
-          )),
-          const SizedBox(height: 12),
-          // Scanner BLE
-          Card(child: ListTile(
-            leading: Icon(
-                _ble.link == Link.connected ? Icons.bluetooth_connected_rounded : Icons.bluetooth_rounded,
-                color: _ble.link == Link.connected ? C.safe : C.muted),
-            title: const Text('Scanner Suhu'),
-            subtitle: Text(_ble.link == Link.connected
-                ? (_ble.simulated ? 'Mode simulasi' : 'Terhubung • ${_ble.last?.firmware ?? ""}')
-                : 'Tidak terhubung'),
-            trailing: _ble.link == Link.connected
-                ? TextButton(onPressed: () => App.ble.disconnect(), child: const Text('Putus'))
-                : FilledButton.tonal(
-                    onPressed: () => App.ble.pair().catchError((e) { if (mounted) toast(context, 'Tidak ditemukan'); }),
-                    child: const Text('Hubungkan')),
           )),
           const SizedBox(height: 12),
           // Server

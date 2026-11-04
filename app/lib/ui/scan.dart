@@ -12,13 +12,12 @@ import '../core/risk.dart';
 import '../data/db.dart';
 import '../main.dart';
 import '../services/ai.dart';
-import '../services/ble.dart';
 import 'common.dart';
 import 'home.dart';
 
-enum _Step { temp, photo, result }
+enum _Step { data, photo, result }
 
-/// Scan flow (proposal flowchart p16): suhu → foto → AI → triase.
+/// Scan flow: data pasien + suhu manual → foto kulit → AI → triase.
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
   @override
@@ -26,17 +25,13 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
-  _Step _step = _Step.temp;
-  // ── step 1: temperature ──
-  Reading? _reading;
-  late final StreamSubscription _bleSub;
-  final _nameC = TextEditingController(), _ageC = TextEditingController(), _notesC = TextEditingController();
+  _Step _step = _Step.data;
+  final _nameC = TextEditingController(), _ageC = TextEditingController();
+  final _notesC = TextEditingController(), _tempC = TextEditingController();
   String _gender = 'L';
   final _form = GlobalKey<FormState>();
-  // ── step 2: photo ──
   CameraController? _cam;
   Uint8List? _photo;
-  // ── step 3: result ──
   double? _koplik;
   Duration? _inferMs;
   bool _saving = false;
@@ -45,15 +40,11 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _bleSub = App.ble.states.listen((s) {
-      if (mounted && _step == _Step.temp && s.last != null) setState(() => _reading = s.last);
-    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _bleSub.cancel();
     _cam?.dispose();
     super.dispose();
   }
@@ -63,13 +54,10 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive) _cam?.dispose();
   }
 
-  // ── step transitions ──
+  double get _celsius => double.tryParse(_tempC.text.replaceAll(',', '.')) ?? 36.5;
+
   Future<void> _toPhoto() async {
     if (!_form.currentState!.validate()) return;
-    if (_reading == null) {
-      toast(context, 'Hubungkan scanner suhu terlebih dahulu');
-      return;
-    }
     setState(() => _step = _Step.photo);
     final cams = await availableCameras();
     _cam = CameraController(cams.first, ResolutionPreset.high, enableAudio: false);
@@ -88,7 +76,7 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
 
   Future<void> _infer() async {
     final det = await App.detector();
-    final rgb = KoplikDetector.preprocess(_photo!);
+    final rgb = MeaslesDetector.preprocess(_photo!);
     final (conf, dur) = await det.infer(rgb);
     setState(() {
       _koplik = conf;
@@ -100,7 +88,6 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    // Save scan image to app documents
     String? imgPath;
     if (_photo != null) {
       final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/scans');
@@ -108,7 +95,6 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
       imgPath = '${dir.path}/${const Uuid().v4()}.jpg';
       await File(imgPath).writeAsBytes(_photo!);
     }
-    // Geolocation (best effort)
     double? lat, lng;
     try {
       if (await Geolocator.isLocationServiceEnabled()) {
@@ -120,16 +106,16 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
           lng = p.longitude;
         }
       }
-    } catch (_) {} // location is best-effort, never blocks a save
+    } catch (_) {}
 
-    final risk = Risk.of(celsius: _reading!.celsius, koplikConfidence: _koplik!);
+    final risk = Risk.of(celsius: _celsius, koplikConfidence: _koplik!);
     final s = Screening(
       id: const Uuid().v4(),
       at: DateTime.now(),
       patientName: _nameC.text.trim(),
       gender: _gender,
       ageMonths: int.parse(_ageC.text.trim()),
-      celsius: _reading!.celsius,
+      celsius: _celsius,
       koplik: _koplik!,
       score: risk.score,
       level: risk.level,
@@ -143,63 +129,57 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ResultDetailScreen(s)));
   }
 
-  // ── build ──
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(['1. Suhu & Data', '2. Foto Mulut', '3. Hasil'][_step.index]),
+          title: Text(['1. Data Pasien', '2. Foto Kulit', '3. Hasil'][_step.index]),
           leading: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
         ),
         body: switch (_step) {
-          _Step.temp => _tempBody(),
+          _Step.data => _dataBody(),
           _Step.photo => _photoBody(),
           _Step.result => _resultBody(),
         },
       );
 
-  Widget _tempBody() => Form(
+  Widget _dataBody() => Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(20), children: [
-          // BLE status
-          StreamBuilder<ScannerState>(
-            stream: App.ble.states,
-            initialData: App.ble.current,
-            builder: (_, snap) {
-              final st = snap.data ?? const ScannerState();
-              return Card(
-                color: st.link == Link.connected ? C.safe.withValues(alpha: .1) : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    Row(children: [
-                      Icon(
-                          st.link == Link.connected ? Icons.bluetooth_connected_rounded : Icons.bluetooth_searching_rounded,
-                          color: st.link == Link.connected ? C.safe : C.muted),
-                      const SizedBox(width: 12),
-                      Text(switch (st.link) {
-                        Link.off => 'Scanner tidak terhubung',
-                        Link.scanning => 'Mencari scanner…',
-                        Link.connecting => 'Menghubungkan…',
-                        Link.connected => st.simulated ? 'Mode simulasi' : 'Scanner terhubung',
-                      }),
-                      const Spacer(),
-                      if (st.link == Link.off) ...[
-                        TextButton(onPressed: () => App.ble.simulate(), child: const Text('Demo')),
-                        const SizedBox(width: 4),
-                        FilledButton.tonal(onPressed: () => App.ble.pair().catchError((e) { if (mounted) toast(context, 'Scanner tidak ditemukan'); }), child: const Text('Hubungkan')),
-                      ],
-                    ]),
-                    if (st.last != null) ...[
-                      const SizedBox(height: 12),
-                      Text('${st.last!.celsius.toStringAsFixed(1)} °C',
-                          style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: st.last!.celsius > 38 ? C.critical : C.ink)),
-                      if (st.rssi != null) Text('Sinyal: ${st.rssi} dBm • Baterai: ${st.last!.battery}%', style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ]),
+          Card(
+            color: C.primary.withValues(alpha: .1),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                const Icon(Icons.thermostat_rounded, color: C.primaryDark, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _tempC,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                    decoration: const InputDecoration(
+                      labelText: 'Suhu tubuh (°C)',
+                      hintText: '37.5',
+                      border: InputBorder.none,
+                      filled: false,
+                    ),
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Wajib diisi';
+                      final t = double.tryParse(v.replaceAll(',', '.'));
+                      if (t == null || t < 30 || t > 45) return '30.0 – 45.0 °C';
+                      return null;
+                    },
+                  ),
                 ),
-              );
-            },
+              ]),
+            ),
           ),
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.info_outline_rounded, size: 18, color: C.muted),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Ukur suhu pasien dengan termometer biasa, lalu masukkan hasilnya di sini.', style: Theme.of(context).textTheme.bodySmall)),
+          ]),
           const SizedBox(height: 20),
           TextFormField(
               controller: _nameC, textCapitalization: TextCapitalization.words,
@@ -228,7 +208,7 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: _toPhoto,
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.camera_alt_rounded), SizedBox(width: 8), Text('Lanjut → Foto Mulut')]),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.camera_alt_rounded), SizedBox(width: 8), Text('Lanjut → Foto Kulit')]),
           ),
         ]),
       );
@@ -242,7 +222,7 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
       Padding(
         padding: const EdgeInsets.all(20),
         child: Column(children: [
-          const Text('Arahkan kamera ke rongga mulut pasien. Pastikan pencahayaan cukup.', textAlign: TextAlign.center),
+          const Text('Arahkan kamera ke area kulit yang dicurigai ruam campak.\nPastikan pencahayaan cukup dan kulit terlihat jelas.', textAlign: TextAlign.center),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(200, 64), shape: const StadiumBorder()),
@@ -255,7 +235,7 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
   }
 
   Widget _resultBody() {
-    final risk = Risk.of(celsius: _reading!.celsius, koplikConfidence: _koplik!);
+    final risk = Risk.of(celsius: _celsius, koplikConfidence: _koplik!);
     return ListView(padding: const EdgeInsets.all(20), children: [
       Center(child: LevelChip(risk.level)),
       const SizedBox(height: 16),
@@ -275,8 +255,8 @@ class _ScanState extends State<ScanScreen> with WidgetsBindingObserver {
       const SizedBox(height: 16),
       Text('Detail', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
-      _InfoTile(Icons.thermostat_rounded, 'Suhu', '${_reading!.celsius.toStringAsFixed(1)} °C', _reading!.celsius > 38 ? C.critical : C.safe),
-      _InfoTile(Icons.center_focus_strong_rounded, 'Koplik confidence', '${(_koplik! * 100).toInt()}%', _koplik! > 0.5 ? C.critical : C.safe),
+      _InfoTile(Icons.thermostat_rounded, 'Suhu', '${_celsius.toStringAsFixed(1)} °C', _celsius > 38 ? C.critical : C.safe),
+      _InfoTile(Icons.center_focus_strong_rounded, 'Measles confidence', '${(_koplik! * 100).toInt()}%', _koplik! > 0.5 ? C.critical : C.safe),
       _InfoTile(Icons.timer_outlined, 'Inferensi', '${_inferMs!.inMilliseconds} ms', C.muted),
       const SizedBox(height: 24),
       FilledButton(
