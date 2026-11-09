@@ -29,9 +29,9 @@ set_p(doc.paragraphs[1], title_str, size_pt=15, bold=False, align=WD_ALIGN_PARAG
 
 # 2. AUTHOR & AFFILIATION (Not translated to English per p[33]: "The name of the affiliation does not need to be translated into English")
 set_p(doc.paragraphs[2], "Rio Ilyas Saputra*", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
-set_p(doc.paragraphs[3], "Program Studi Teknik Informatika, Fakultas Ilmu Komputer, Universitas Boyolali, Boyolali, Indonesia", size_pt=9, italic=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
+set_p(doc.paragraphs[3], "Program Studi Teknik Informatika, Fakultas Komunikasi dan Teknik Informatika, Universitas Boyolali, Boyolali, Indonesia", size_pt=9, italic=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2)
 doc.paragraphs[4].text = ""
-set_p(doc.paragraphs[5], "*rioilyas@uby.ac.id", size_pt=9, italic=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=10)
+set_p(doc.paragraphs[5], "*rioryanpila@gmail.com", size_pt=9, italic=False, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=10)
 
 # 3. ABSTRACT (9pt italic, single paragraph, max 250 words)
 set_p(doc.paragraphs[7], "Abstract", size_pt=10, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=3)
